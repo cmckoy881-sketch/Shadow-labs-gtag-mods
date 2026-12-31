@@ -1,277 +1,37 @@
-package com.shadowlabs.quest
+name: Build Shadow Labs APK
 
-import android.app.Activity
-import android.os.Bundle
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.content.Context
-import android.view.Gravity
-import android.view.View
-import android.widget.*
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
-class MainActivity : Activity() {
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
 
-    private val purple = Color.rgb(170, 70, 255)
-    private val backgroundColor = Color.rgb(15, 8, 25)
-    private val cardColor = Color.rgb(35, 18, 52)
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    private lateinit var settings: android.content.SharedPreferences
-    private lateinit var mainLayout: LinearLayout
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-        settings = getSharedPreferences("ShadowLabsSettings", Context.MODE_PRIVATE)
+      - name: Make Gradle executable
+        run: chmod +x gradlew
 
-        val scrollView = ScrollView(this)
-        scrollView.setBackgroundColor(backgroundColor)
+      - name: Build APK
+        run: ./gradlew assembleDebug
 
-        mainLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 30, 24, 30)
-        }
-
-        scrollView.addView(mainLayout)
-        setContentView(scrollView)
-
-        createHeader()
-
-        addSection("MOVEMENT MODS")
-
-        addToggle("Speed", "speed_enabled", "Practice speed setting")
-        addSlider("Speed Level", "speed_level", 1, 10, 5)
-
-        addToggle("Long Arms", "longarms_enabled", "Practice reach setting")
-        addSlider("Arm Length", "arm_length", 1, 10, 5)
-
-        addToggle("Low Gravity", "gravity_enabled", "Practice gravity setting")
-        addSlider("Gravity Level", "gravity_level", 1, 10, 5)
-
-        addToggle("Super Jump", "jump_enabled", "Practice jump setting")
-        addSlider("Jump Power", "jump_power", 1, 10, 5)
-
-        addToggle("Platforms", "platforms_enabled", "Platform practice option")
-
-        addToggle("Fly Practice", "fly_enabled", "Flight practice option")
-
-        addToggle("Movement Training", "training_enabled", "Movement training mode")
-
-        addSection("APP SETTINGS")
-
-        addButton("Reset Settings") {
-            settings.edit().clear().apply()
-            recreate()
-        }
-
-        addButton("About Shadow Labs") {
-            showMessage(
-                "Shadow Labs v1.1\n\n" +
-                "Quest 3S companion dashboard.\n\n" +
-                "These settings are saved in the app. " +
-                "They do not modify Gorilla Tag or activate in-game cheats."
-            )
-        }
-
-        addFooter()
-    }
-
-    private fun createHeader() {
-        val title = TextView(this).apply {
-            text = "SHADOW LABS"
-            textSize = 32f
-            setTextColor(purple)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }
-
-        val subtitle = TextView(this).apply {
-            text = "QUEST 3S • MOVEMENT DASHBOARD"
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 25)
-        }
-
-        mainLayout.addView(title)
-        mainLayout.addView(subtitle)
-    }
-
-    private fun addSection(name: String) {
-        val heading = TextView(this).apply {
-            text = name
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(purple)
-            setPadding(4, 22, 4, 12)
-        }
-
-        mainLayout.addView(heading)
-    }
-
-    private fun addToggle(
-        title: String,
-        key: String,
-        description: String
-    ) {
-        val card = createCard()
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 12)
-        }
-
-        val toggle = Switch(this).apply {
-            text = title
-            textSize = 17f
-            setTextColor(Color.WHITE)
-            isChecked = settings.getBoolean(key, false)
-
-            setOnCheckedChangeListener { _, checked ->
-                settings.edit().putBoolean(key, checked).apply()
-            }
-        }
-
-        val info = TextView(this).apply {
-            text = description
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 5, 0, 0)
-        }
-
-        container.addView(toggle)
-        container.addView(info)
-        card.addView(container)
-
-        mainLayout.addView(card)
-    }
-
-    private fun addSlider(
-        title: String,
-        key: String,
-        minimum: Int,
-        maximum: Int,
-        defaultValue: Int
-    ) {
-        val card = createCard()
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 12)
-        }
-
-        val label = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-
-        val slider = SeekBar(this).apply {
-            max = maximum - minimum
-            progress = settings.getInt(key, defaultValue)
-                .coerceIn(minimum, maximum) - minimum
-            progressTintList = android.content.res.ColorStateList.valueOf(purple)
-            thumbTintList = android.content.res.ColorStateList.valueOf(purple)
-        }
-
-        fun updateLabel(value: Int) {
-            label.text = "$title: $value"
-        }
-
-        updateLabel(slider.progress + minimum)
-
-        slider.setOnSeekBarChangeListener(object :
-            SeekBar.OnSeekBarChangeListener {
-
-            override fun onProgressChanged(
-                seekBar: SeekBar?,
-                progress: Int,
-                fromUser: Boolean
-            ) {
-                val value = progress + minimum
-                updateLabel(value)
-
-                settings.edit()
-                    .putInt(key, value)
-                    .apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        container.addView(label)
-        container.addView(slider)
-
-        card.addView(container)
-        mainLayout.addView(card)
-    }
-
-    private fun addButton(
-        title: String,
-        action: () -> Unit
-    ) {
-        val button = Button(this).apply {
-            text = title
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            background = roundedBackground(purple, 14)
-            setOnClickListener { action() }
-        }
-
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-
-        params.setMargins(0, 8, 0, 8)
-        mainLayout.addView(button, params)
-    }
-
-    private fun addFooter() {
-        val footer = TextView(this).apply {
-            text = "SHADOW LABS • MADE FOR QUEST"
-            textSize = 11f
-            setTextColor(Color.GRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 30, 0, 10)
-        }
-
-        mainLayout.addView(footer)
-    }
-
-    private fun createCard(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedBackground(cardColor, 18)
-
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-
-            params.setMargins(0, 5, 0, 5)
-            layoutParams = params
-        }
-    }
-
-    private fun roundedBackground(
-        color: Int,
-        radius: Int
-    ): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = radius.toFloat()
-            setStroke(2, purple)
-        }
-    }
-
-    private fun showMessage(message: String) {
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Shadow Labs")
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
-    }
-}
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shadow-Labs-APK
+          path: app/build/outputs/apk/debug/*.apk
